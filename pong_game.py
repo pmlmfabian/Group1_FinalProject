@@ -5,7 +5,7 @@ Optional: assets/characters/boy_front.png + boy_left.png, pyttsx3 for voice. Bee
 Speed trick: static things (background, scoreboard, buttons) are drawn once into the "bg"/"ui"
 layers; only moving things are redrawn every frame in the "dyn" layer.
 """
-import math, os, random, re, sys, threading, time
+import math, os, random, re, threading, time
 import tkinter as tk
 import tkinter.font as tkfont
 
@@ -443,7 +443,6 @@ class Game:
         self.root.bind("<KeyRelease>", self.on_key_up)
         self.cv.bind("<Motion>", self.on_motion)
         self.cv.bind("<Button-1>", self.on_click)
-        self.root.protocol("WM_DELETE_WINDOW", self.quit)
         self.go_menu()
 
     # ---- sprites -----------------------------------------------------------
@@ -493,7 +492,7 @@ class Game:
 
     def go_menu(self):
         self.go("menu", [Button("PLAY GAME", (480, 350), (300, 52), self.go_select),
-                         Button("EXIT", (480, 430), (300, 52), self.quit)])
+                         Button("EXIT", (480, 430), (300, 52), self.root.destroy)])
 
     def go_select(self):
         self.go("select", [Button("START!", (700, 548), (240, 52), self.start_match),
@@ -517,7 +516,6 @@ class Game:
         self.extra = random.choice(NANAY_WIN_EXTRA)
         self.audio.play("defeat")
         self.audio.speak(ANAK_WIN_LINE if winner == "anak" else "KAKASELPON MO 'YAN!", winner)
-
 
     # ---- input -------------------------------------------------------------
     def on_key_down(self, e):

@@ -1,4 +1,4 @@
-import random
+pdimport random
 import tkinter as tk
 
 # ---------- GAME SETTINGS ----------

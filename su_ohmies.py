@@ -1,12 +1,11 @@
 """
-SU-OHMIES  //  Super Mario style 8-bit Sudoku
+SU-OHMIES  //  Sudoku
 
 Audio: all music and sound effects are synthesized in code (no asset files).
   * Windows : works out of the box (built-in MCI, can layer music + SFX).
   * Other OS: run `pip install pygame` to enable audio.
 Controls: mouse, or keyboard (menu: arrows + Enter | game: 1-9 pick digit, Esc = menu).
 """
-import math
 import os
 import random
 import shutil
@@ -510,11 +509,12 @@ FONT_SMALL = ("Courier", 9, "bold")
 
 MAX_LIVES = 3
 
-audio = Audio()
+audio = None  # created in run_game()
 
 
 def play_sfx(kind):
-    audio.play(kind)
+    if audio:
+        audio.play(kind)
 
 
 # ---------------------------------------------------------------------
@@ -644,17 +644,10 @@ def build_pixel_background(canvas, width, height):
 # ---------------------------------------------------------------------
 #  Window + shared state
 # ---------------------------------------------------------------------
-window = tk.Tk()
-window.title("SU-OHMIES // SUPER PIXEL SUDOKU")
-window.resizable(False, False)
-
-bg_canvas = tk.Canvas(window, width=780, height=760, highlightthickness=0, bd=0)
-bg_canvas.place(x=0, y=0, relwidth=1, relheight=1)
-
-coin_icon = make_sprite(COIN_PATTERN, COIN_PALETTE, 2)
-heart_full_img = make_sprite(HEART_PATTERN, {"X": HEART_FULL}, 2)
-heart_empty_img = make_sprite(HEART_PATTERN, {"X": HEART_EMPTY}, 2)
-mushroom_img = make_sprite(MUSHROOM_PATTERN, MUSHROOM_PALETTE, 5)
+window = bg_canvas = None
+coin_icon = heart_full_img = heart_empty_img = mushroom_img = None
+menu_screen = game_screen = None
+status_label = diff_badge = coins_label = menu_info = press_label = None
 
 current_level_idx = 0
 board = LEVELS[0]["board"]
@@ -676,13 +669,6 @@ menu_level_buttons = {}
 heart_labels = []
 music_buttons = []
 sfx_buttons = []
-
-# Both screens are embedded INTO the sky canvas, so the Mario scenery shows around them.
-menu_screen = tk.Frame(window, bg=BRICK_DARK, padx=26, pady=18,
-                       highlightbackground=COIN_GOLD, highlightthickness=4)
-game_screen = tk.Frame(window, bg=BRICK_DARK, padx=10, pady=8,
-                       highlightbackground=COIN_GOLD, highlightthickness=4)
-
 
 def show_screen(screen):
     """Resize the window to fit `screen`, repaint the scenery, embed the screen."""
@@ -988,167 +974,195 @@ def on_key(event):
             show_menu()
 
 
-# ---------------------------------------------------------------------
-#  STARTUP MENU UI
-# ---------------------------------------------------------------------
-logo = tk.Frame(menu_screen, bg=BRICK_RED, padx=16, pady=10,
-                highlightbackground=COIN_GOLD, highlightthickness=3)
-logo.pack(fill="x")
-tk.Label(logo, image=mushroom_img, bg=BRICK_RED).pack(side="left", padx=(4, 12))
-logo_text = tk.Frame(logo, bg=BRICK_RED)
-logo_text.pack(side="left", expand=True)
-tk.Label(logo_text, text="\u2605  SUPER  \u2605", font=("Courier", 14, "bold"), bg=BRICK_RED, fg="#ffffff").pack()
-tk.Label(logo_text, text="SU-OHMIES", font=FONT_LOGO, bg=BRICK_RED, fg=COIN_GOLD).pack()
-tk.Label(logo_text, text="PIXEL SUDOKU ADVENTURE", font=FONT_SMALL, bg=BRICK_RED, fg=COIN_SHINE).pack()
-tk.Label(logo, image=mushroom_img, bg=BRICK_RED).pack(side="left", padx=(12, 4))
+def run_game():
+    """Build the window and start the game. Call this from main.py."""
+    global audio, window, bg_canvas, coin_icon, heart_full_img, heart_empty_img, mushroom_img
+    global menu_screen, game_screen, status_label, diff_badge, coins_label, menu_info, press_label
 
-world_card = tk.Frame(menu_screen, bg=BRICK_RED, padx=16, pady=10,
-                      highlightbackground=COIN_GOLD, highlightthickness=2)
-world_card.pack(fill="x", pady=(14, 8))
-tk.Label(world_card, text="\u2014  WORLD SELECT  \u2014", font=FONT_HUD, bg=BRICK_RED, fg="#ffffff").pack(pady=(0, 6))
+    audio = Audio()
+    window = tk.Tk()
+    window.title("SU-OHMIES // SUPER PIXEL SUDOKU")
+    window.resizable(False, False)
 
-for w in range(3):
-    row = tk.Frame(world_card, bg=BRICK_RED)
-    row.pack(fill="x", pady=3)
-    diff = LEVELS[w * 2]["difficulty"]
-    dbg, dfg = DIFF_COLORS[diff]
-    tk.Label(row, text=f"WORLD {w + 1}", font=FONT_HUD, bg=BRICK_RED, fg="#ffffff", width=8, anchor="w").pack(side="left")
-    tk.Label(row, text=diff, font=FONT_SMALL, bg=dbg, fg=dfg, width=8, pady=3).pack(side="left", padx=(0, 12))
-    for s in range(2):
-        idx = w * 2 + s
-        b = tk.Button(row, text=LEVELS[idx]["name"], font=FONT_NUM, width=7, relief="flat", bd=0,
-                      cursor="hand2", command=lambda i=idx: select_menu_level(i))
-        b.pack(side="left", padx=4, ipady=2)
-        menu_level_buttons[idx] = b
+    bg_canvas = tk.Canvas(window, width=780, height=760, highlightthickness=0, bd=0)
+    bg_canvas.place(x=0, y=0, relwidth=1, relheight=1)
 
-menu_info = tk.Label(menu_screen, text="", font=FONT_HUD, bg=BRICK_DARK, fg=COIN_SHINE)
-menu_info.pack(pady=(2, 8))
+    coin_icon = make_sprite(COIN_PATTERN, COIN_PALETTE, 2)
+    heart_full_img = make_sprite(HEART_PATTERN, {"X": HEART_FULL}, 2)
+    heart_empty_img = make_sprite(HEART_PATTERN, {"X": HEART_EMPTY}, 2)
+    mushroom_img = make_sprite(MUSHROOM_PATTERN, MUSHROOM_PALETTE, 5)
 
-menu_actions = tk.Frame(menu_screen, bg=BRICK_DARK)
-menu_actions.pack()
+    # Both screens are embedded INTO the sky canvas, so the Mario scenery shows around them.
+    menu_screen = tk.Frame(window, bg=BRICK_DARK, padx=26, pady=18,
+                           highlightbackground=COIN_GOLD, highlightthickness=4)
+    game_screen = tk.Frame(window, bg=BRICK_DARK, padx=10, pady=8,
+                           highlightbackground=COIN_GOLD, highlightthickness=4)
 
-tk.Button(menu_actions, text="\u25b6 START GAME", font=("Courier", 14, "bold"), bg=PIPE_GREEN, fg="#ffffff",
-          activebackground=PIPE_DARK, activeforeground=COIN_GOLD, relief="flat", padx=22, pady=9,
-          cursor="hand2", command=lambda: start_game(current_level_idx)).pack(side="left", padx=5)
 
-menu_music_btn = tk.Button(menu_actions, text="MUSIC: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
-                           activebackground=PIPE_DARK, relief="flat", padx=10, pady=10,
-                           cursor="hand2", command=toggle_music)
-menu_music_btn.pack(side="left", padx=5)
-menu_sfx_btn = tk.Button(menu_actions, text="SFX: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
-                         activebackground=PIPE_DARK, relief="flat", padx=10, pady=10,
-                         cursor="hand2", command=toggle_sfx)
-menu_sfx_btn.pack(side="left", padx=5)
-tk.Button(menu_actions, text="QUIT", font=FONT_HUD, bg=BRICK_RED, fg=COIN_GOLD, activebackground=BRICK_HI,
-          relief="flat", padx=10, pady=10, cursor="hand2", command=quit_game).pack(side="left", padx=5)
 
-press_label = tk.Label(menu_screen, text="PRESS ENTER TO START", font=FONT_HUD, bg=BRICK_DARK, fg=COIN_GOLD)
-press_label.pack(pady=(12, 0))
-tk.Label(menu_screen, text="ARROWS: SELECT WORLD   M: MUSIC   1-9: DIGITS IN GAME",
-         font=FONT_SMALL, bg=BRICK_DARK, fg="#c9a27a").pack(pady=(4, 0))
+    # ---------------------------------------------------------------------
+    #  STARTUP MENU UI
+    # ---------------------------------------------------------------------
+    logo = tk.Frame(menu_screen, bg=BRICK_RED, padx=16, pady=10,
+                    highlightbackground=COIN_GOLD, highlightthickness=3)
+    logo.pack(fill="x")
+    tk.Label(logo, image=mushroom_img, bg=BRICK_RED).pack(side="left", padx=(4, 12))
+    logo_text = tk.Frame(logo, bg=BRICK_RED)
+    logo_text.pack(side="left", expand=True)
+    tk.Label(logo_text, text="\u2605  SUPER  \u2605", font=("Courier", 14, "bold"), bg=BRICK_RED, fg="#ffffff").pack()
+    tk.Label(logo_text, text="SU-OHMIES", font=FONT_LOGO, bg=BRICK_RED, fg=COIN_GOLD).pack()
+    tk.Label(logo_text, text="PIXEL SUDOKU ADVENTURE", font=FONT_SMALL, bg=BRICK_RED, fg=COIN_SHINE).pack()
+    tk.Label(logo, image=mushroom_img, bg=BRICK_RED).pack(side="left", padx=(12, 4))
 
-music_buttons.append(menu_music_btn)
-sfx_buttons.append(menu_sfx_btn)
+    world_card = tk.Frame(menu_screen, bg=BRICK_RED, padx=16, pady=10,
+                          highlightbackground=COIN_GOLD, highlightthickness=2)
+    world_card.pack(fill="x", pady=(14, 8))
+    tk.Label(world_card, text="\u2014  WORLD SELECT  \u2014", font=FONT_HUD, bg=BRICK_RED, fg="#ffffff").pack(pady=(0, 6))
 
-# ---------------------------------------------------------------------
-#  GAME SCREEN UI
-# ---------------------------------------------------------------------
-header = tk.Frame(game_screen, bg=BRICK_RED, padx=12, pady=8, highlightbackground=COIN_GOLD, highlightthickness=3)
-header.pack(fill="x", pady=(0, 6))
+    for w in range(3):
+        row = tk.Frame(world_card, bg=BRICK_RED)
+        row.pack(fill="x", pady=3)
+        diff = LEVELS[w * 2]["difficulty"]
+        dbg, dfg = DIFF_COLORS[diff]
+        tk.Label(row, text=f"WORLD {w + 1}", font=FONT_HUD, bg=BRICK_RED, fg="#ffffff", width=8, anchor="w").pack(side="left")
+        tk.Label(row, text=diff, font=FONT_SMALL, bg=dbg, fg=dfg, width=8, pady=3).pack(side="left", padx=(0, 12))
+        for s in range(2):
+            idx = w * 2 + s
+            b = tk.Button(row, text=LEVELS[idx]["name"], font=FONT_NUM, width=7, relief="flat", bd=0,
+                          cursor="hand2", command=lambda i=idx: select_menu_level(i))
+            b.pack(side="left", padx=4, ipady=2)
+            menu_level_buttons[idx] = b
 
-title_wrap = tk.Frame(header, bg=BRICK_RED)
-title_wrap.pack(side="left")
-tk.Label(title_wrap, image=coin_icon, bg=BRICK_RED).pack(side="left", padx=(0, 8))
-tk.Label(title_wrap, text="SU-OHMIES", font=FONT_TITLE, bg=BRICK_RED, fg=COIN_GOLD).pack(side="left")
+    menu_info = tk.Label(menu_screen, text="", font=FONT_HUD, bg=BRICK_DARK, fg=COIN_SHINE)
+    menu_info.pack(pady=(2, 8))
 
-status_label = tk.Label(header, text="1-UP READY", font=FONT_HUD, bg=BRICK_RED, fg="#ffffff")
-status_label.pack(side="right", padx=(10, 0))
+    menu_actions = tk.Frame(menu_screen, bg=BRICK_DARK)
+    menu_actions.pack()
 
-hearts_wrap = tk.Frame(header, bg=BRICK_RED)
-hearts_wrap.pack(side="right", padx=(0, 10))
-for _ in range(MAX_LIVES):
-    hl = tk.Label(hearts_wrap, image=heart_full_img, bg=BRICK_RED)
-    hl.pack(side="left", padx=2)
-    heart_labels.append(hl)
+    tk.Button(menu_actions, text="\u25b6 START GAME", font=("Courier", 14, "bold"), bg=PIPE_GREEN, fg="#ffffff",
+              activebackground=PIPE_DARK, activeforeground=COIN_GOLD, relief="flat", padx=22, pady=9,
+              cursor="hand2", command=lambda: start_game(current_level_idx)).pack(side="left", padx=5)
 
-level_bar = tk.Frame(game_screen, bg=BRICK_DARK, padx=8, pady=6, highlightbackground=COIN_GOLD, highlightthickness=2)
-level_bar.pack(fill="x", pady=(0, 6))
+    menu_music_btn = tk.Button(menu_actions, text="MUSIC: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
+                               activebackground=PIPE_DARK, relief="flat", padx=10, pady=10,
+                               cursor="hand2", command=toggle_music)
+    menu_music_btn.pack(side="left", padx=5)
+    menu_sfx_btn = tk.Button(menu_actions, text="SFX: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
+                             activebackground=PIPE_DARK, relief="flat", padx=10, pady=10,
+                             cursor="hand2", command=toggle_sfx)
+    menu_sfx_btn.pack(side="left", padx=5)
 
-diff_badge = tk.Label(level_bar, text="EASY", font=FONT_SMALL, padx=8, pady=3)
-diff_badge.pack(side="left", padx=(0, 8))
+    press_label = tk.Label(menu_screen, text="PRESS ENTER TO START", font=FONT_HUD, bg=BRICK_DARK, fg=COIN_GOLD)
+    press_label.pack(pady=(12, 0))
+    tk.Label(menu_screen, text="ARROWS: SELECT WORLD   M: MUSIC   1-9: DIGITS IN GAME",
+             font=FONT_SMALL, bg=BRICK_DARK, fg="#c9a27a").pack(pady=(4, 0))
 
-level_btns_wrap = tk.Frame(level_bar, bg=BRICK_DARK)
-level_btns_wrap.pack(side="left")
+    music_buttons.append(menu_music_btn)
+    sfx_buttons.append(menu_sfx_btn)
 
-coins_label = tk.Label(level_bar, text="COINS x00/00", font=FONT_HUD, bg=BRICK_DARK, fg=COIN_GOLD)
-coins_label.pack(side="right")
+    # ---------------------------------------------------------------------
+    #  GAME SCREEN UI
+    # ---------------------------------------------------------------------
+    header = tk.Frame(game_screen, bg=BRICK_RED, padx=12, pady=8, highlightbackground=COIN_GOLD, highlightthickness=3)
+    header.pack(fill="x", pady=(0, 6))
 
-digits_outer = tk.Frame(game_screen, bg=BRICK_DARK, padx=6, pady=6, highlightbackground=COIN_GOLD, highlightthickness=3)
-digits_outer.pack(pady=4)
+    title_wrap = tk.Frame(header, bg=BRICK_RED)
+    title_wrap.pack(side="left")
+    tk.Label(title_wrap, image=coin_icon, bg=BRICK_RED).pack(side="left", padx=(0, 8))
+    tk.Label(title_wrap, text="SU-OHMIES", font=FONT_TITLE, bg=BRICK_RED, fg=COIN_GOLD).pack(side="left")
 
-for i in range(1, 10):
-    button = tk.Button(digits_outer, text=str(i), width=3, font=FONT_NUM, bg=TILE_EMPTY, fg=INK_DARK,
-                       activebackground=COIN_GOLD, activeforeground=COIN_DARK, relief="flat", bd=0,
-                       cursor="hand2", command=lambda n=i: select_number(n))
-    button.grid(row=0, column=i - 1, padx=3, pady=2, ipady=3)
-    numbers[i] = button
+    status_label = tk.Label(header, text="1-UP READY", font=FONT_HUD, bg=BRICK_RED, fg="#ffffff")
+    status_label.pack(side="right", padx=(10, 0))
 
-grid_outer = tk.Frame(game_screen, bg=BRICK_DARK, padx=8, pady=8, highlightbackground=COIN_GOLD, highlightthickness=4)
-grid_outer.pack(pady=6)
+    hearts_wrap = tk.Frame(header, bg=BRICK_RED)
+    hearts_wrap.pack(side="right", padx=(0, 10))
+    for _ in range(MAX_LIVES):
+        hl = tk.Label(hearts_wrap, image=heart_full_img, bg=BRICK_RED)
+        hl.pack(side="left", padx=2)
+        heart_labels.append(hl)
 
-for idx, lvl in enumerate(LEVELS):
-    btn = tk.Button(level_btns_wrap, text=lvl["name"], font=FONT_SMALL, padx=7, pady=3, relief="flat", bd=0,
-                    cursor="hand2", command=lambda i=idx: (play_sfx("select"), load_level(i)))
-    btn.pack(side="left", padx=2)
-    level_buttons[idx] = btn
+    level_bar = tk.Frame(game_screen, bg=BRICK_DARK, padx=8, pady=6, highlightbackground=COIN_GOLD, highlightthickness=2)
+    level_bar.pack(fill="x", pady=(0, 6))
 
-for r in range(9):
-    for c in range(9):
-        box_is_pipe = (r // 3 + c // 3) % 2 == 1
-        cell_frame = tk.Frame(grid_outer, bg=PIPE_GREEN if box_is_pipe else BRICK_HI, padx=2, pady=2)
-        cell_frame.grid(
-            row=r,
-            column=c,
-            padx=(4 if c % 3 == 0 else 1, 4 if c % 3 == 2 else 1),
-            pady=(4 if r % 3 == 0 else 1, 4 if r % 3 == 2 else 1),
-        )
-        tile = tk.Button(cell_frame, text="", width=2, height=1, font=FONT_TILE, bg=TILE_EMPTY, fg=INK_DARK,
-                         disabledforeground=TILE_SOLVED_FG, activebackground=COIN_GOLD, activeforeground=COIN_DARK,
-                         relief="flat", bd=0, cursor="hand2", command=lambda r=r, c=c: select_tile(r, c))
-        tile.pack(ipadx=4, ipady=2)
-        tiles[(r, c)] = tile
+    diff_badge = tk.Label(level_bar, text="EASY", font=FONT_SMALL, padx=8, pady=3)
+    diff_badge.pack(side="left", padx=(0, 8))
 
-footer = tk.Frame(game_screen, bg=BRICK_DARK, padx=8, pady=6, highlightbackground=COIN_GOLD, highlightthickness=2)
-footer.pack(fill="x", pady=(4, 0))
+    level_btns_wrap = tk.Frame(level_bar, bg=BRICK_DARK)
+    level_btns_wrap.pack(side="left")
 
-tk.Button(footer, text="\u25c0 MENU", font=FONT_HUD, bg=BRICK_RED, fg=COIN_GOLD, activebackground=BRICK_HI,
-          relief="flat", padx=12, pady=6, cursor="hand2", command=show_menu).pack(side="left", padx=(0, 6))
+    coins_label = tk.Label(level_bar, text="COINS x00/00", font=FONT_HUD, bg=BRICK_DARK, fg=COIN_GOLD)
+    coins_label.pack(side="right")
 
-game_music_btn = tk.Button(footer, text="MUSIC: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
-                           activebackground=PIPE_DARK, relief="flat", padx=10, pady=6, cursor="hand2",
-                           command=toggle_music)
-game_music_btn.pack(side="left", padx=(0, 6))
-game_sfx_btn = tk.Button(footer, text="SFX: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
-                         activebackground=PIPE_DARK, relief="flat", padx=10, pady=6, cursor="hand2",
-                         command=toggle_sfx)
-game_sfx_btn.pack(side="left")
+    digits_outer = tk.Frame(game_screen, bg=BRICK_DARK, padx=6, pady=6, highlightbackground=COIN_GOLD, highlightthickness=3)
+    digits_outer.pack(pady=4)
 
-tk.Button(footer, text="WARP RESET", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff", activebackground=PIPE_DARK,
-          activeforeground=COIN_GOLD, relief="flat", padx=14, pady=6, cursor="hand2",
-          command=lambda: (play_sfx("pipe"), load_level(current_level_idx))).pack(side="right")
+    for i in range(1, 10):
+        button = tk.Button(digits_outer, text=str(i), width=3, font=FONT_NUM, bg=TILE_EMPTY, fg=INK_DARK,
+                           activebackground=COIN_GOLD, activeforeground=COIN_DARK, relief="flat", bd=0,
+                           cursor="hand2", command=lambda n=i: select_number(n))
+        button.grid(row=0, column=i - 1, padx=3, pady=2, ipady=3)
+        numbers[i] = button
 
-music_buttons.append(game_music_btn)
-sfx_buttons.append(game_sfx_btn)
+    grid_outer = tk.Frame(game_screen, bg=BRICK_DARK, padx=8, pady=8, highlightbackground=COIN_GOLD, highlightthickness=4)
+    grid_outer.pack(pady=6)
 
-# ---------------------------------------------------------------------
-#  Boot
-# ---------------------------------------------------------------------
-window.bind("<Key>", on_key)
-window.protocol("WM_DELETE_WINDOW", quit_game)
-select_menu_level(0, sound=False)
-update_audio_buttons()
-audio.start()
-show_menu(sound=False)
-blink()
+    for idx, lvl in enumerate(LEVELS):
+        btn = tk.Button(level_btns_wrap, text=lvl["name"], font=FONT_SMALL, padx=7, pady=3, relief="flat", bd=0,
+                        cursor="hand2", command=lambda i=idx: (play_sfx("select"), load_level(i)))
+        btn.pack(side="left", padx=2)
+        level_buttons[idx] = btn
 
-window.mainloop()
+    for r in range(9):
+        for c in range(9):
+            box_is_pipe = (r // 3 + c // 3) % 2 == 1
+            cell_frame = tk.Frame(grid_outer, bg=PIPE_GREEN if box_is_pipe else BRICK_HI, padx=2, pady=2)
+            cell_frame.grid(
+                row=r,
+                column=c,
+                padx=(4 if c % 3 == 0 else 1, 4 if c % 3 == 2 else 1),
+                pady=(4 if r % 3 == 0 else 1, 4 if r % 3 == 2 else 1),
+            )
+            tile = tk.Button(cell_frame, text="", width=2, height=1, font=FONT_TILE, bg=TILE_EMPTY, fg=INK_DARK,
+                             disabledforeground=TILE_SOLVED_FG, activebackground=COIN_GOLD, activeforeground=COIN_DARK,
+                             relief="flat", bd=0, cursor="hand2", command=lambda r=r, c=c: select_tile(r, c))
+            tile.pack(ipadx=4, ipady=2)
+            tiles[(r, c)] = tile
+
+    footer = tk.Frame(game_screen, bg=BRICK_DARK, padx=8, pady=6, highlightbackground=COIN_GOLD, highlightthickness=2)
+    footer.pack(fill="x", pady=(4, 0))
+
+    tk.Button(footer, text="\u25c0 MENU", font=FONT_HUD, bg=BRICK_RED, fg=COIN_GOLD, activebackground=BRICK_HI,
+              relief="flat", padx=12, pady=6, cursor="hand2", command=show_menu).pack(side="left", padx=(0, 6))
+
+    game_music_btn = tk.Button(footer, text="MUSIC: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
+                               activebackground=PIPE_DARK, relief="flat", padx=10, pady=6, cursor="hand2",
+                               command=toggle_music)
+    game_music_btn.pack(side="left", padx=(0, 6))
+    game_sfx_btn = tk.Button(footer, text="SFX: ON", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff",
+                             activebackground=PIPE_DARK, relief="flat", padx=10, pady=6, cursor="hand2",
+                             command=toggle_sfx)
+    game_sfx_btn.pack(side="left")
+
+    tk.Button(footer, text="WARP RESET", font=FONT_HUD, bg=PIPE_GREEN, fg="#ffffff", activebackground=PIPE_DARK,
+              activeforeground=COIN_GOLD, relief="flat", padx=14, pady=6, cursor="hand2",
+              command=lambda: (play_sfx("pipe"), load_level(current_level_idx))).pack(side="right")
+
+    music_buttons.append(game_music_btn)
+    sfx_buttons.append(game_sfx_btn)
+
+    # ---------------------------------------------------------------------
+    #  Boot
+    # ---------------------------------------------------------------------
+    window.bind("<Key>", on_key)
+    window.protocol("WM_DELETE_WINDOW", quit_game)
+    select_menu_level(0, sound=False)
+    update_audio_buttons()
+    audio.start()
+    show_menu(sound=False)
+    blink()
+
+    window.mainloop()
+
+
+if __name__ == "__main__":
+    run_game()

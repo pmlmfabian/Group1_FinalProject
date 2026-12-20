@@ -1,4 +1,4 @@
-pdimport random
+import random
 import tkinter as tk
 
 # ---------- GAME SETTINGS ----------
@@ -175,3 +175,85 @@ def play(user):
 
     write(360, 235, message, 22, color, "round")
     show_score()
+
+
+def reset():
+    score["mario"] = score["goomba"] = score["tie"] = 0
+    show_score()
+    show_start_screen()
+
+
+
+
+# ---------- WINDOW ----------
+window = tk.Tk()
+window.title("Rock, Paper, Scissor Sheeshhh")
+window.resizable(False, False)
+canvas = tk.Canvas(window, width=720, height=560, bg="#5C94FC", highlightthickness=0)
+canvas.pack()
+
+# clouds
+draw_pixels(CLOUD, 40, 62, 4, "bg")
+draw_pixels(CLOUD, 610, 70, 4, "bg")
+
+# hills
+canvas.create_oval(-90, 360, 230, 600, fill="#00A800", outline="black", width=3)
+canvas.create_oval(500, 380, 820, 620, fill="#00A800", outline="black", width=3)
+canvas.create_oval(190, 410, 420, 600, fill="#58D854", outline="black", width=3)
+
+# warp pipes
+for px in (18, 638):
+    canvas.create_rectangle(px + 6, 424, px + 58, 464, fill="#00A800", outline="black", width=3)
+    canvas.create_rectangle(px, 400, px + 64, 424, fill="#58D854", outline="black", width=3)
+
+# brick ground (2 rows)
+for row in range(2):
+    for col in range(15):
+        draw_pixels(BRICK, col * 48, 464 + row * 48, 4, "ground")
+
+# title and characters
+write(360, 36, "ROCK, PAPER, SCISSOR", 28, "#FFD700")
+write(360, 72, "SHEESHHH", 20, "white")
+draw_pixels(MARIO, 60, 100, 8, "mario")
+draw_pixels(GOOMBA, 564, 100, 8, "goomba")
+write(108, 218, "MARIO", 14)
+write(612, 218, "GOOMBA", 14)
+
+# choice buttons (Rock, Paper, Scissors)
+for i, name in enumerate(CHOICES):
+    x = 105 + i * 180
+    y = 290
+    canvas.create_rectangle(x, y, x + 150, y + 140, fill="#FCE4B0",
+                            outline="black", width=4, tags=name)
+    art = PICTURES[name]
+    draw_pixels(art, x + 39, y + 14 + (12 - len(art)) * 3, 6, name)
+    canvas.create_text(x + 75, y + 118, text=name.upper(),
+                       font=("Courier", 14, "bold"), fill="black", tags=name)
+    canvas.tag_bind(name, "<Button-1>", lambda event, n=name: play(n))
+
+# reset buttons
+# reset button
+for label, x, command in [("RESET", 10, reset)]:
+    canvas.create_rectangle(
+        x, 10, x + 100, 42,
+        fill="#FCE4B0",
+        outline="black",
+        width=3,
+        tags=label
+    )
+    canvas.create_text(
+        x + 50, 26,
+        text=label,
+        font=("Courier", 12, "bold"),
+        fill="black",
+        tags=label
+    )
+    canvas.tag_bind(
+        label,
+        "<Button-1>",
+        lambda event, c=command: c()
+    )
+
+show_score()
+show_start_screen()
+window.mainloop()
